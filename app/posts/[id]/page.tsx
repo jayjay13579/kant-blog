@@ -9,6 +9,10 @@ export default async function PostPage({
   const { id } = await params; // URL의 id값
   console.log(await params);
   console.log(await searchParams);
+
+  // // 임시로 오류 발생 id=500
+  // if (id === "500") throw new Error("실습용 오류 테스트");
+
   // DB에서 세부 데이터 fetch(로직 있다고 치고)
   return (
     <div>
