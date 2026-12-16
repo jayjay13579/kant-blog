@@ -1,5 +1,10 @@
 "use server";
 
+import { pool } from "@/lib/db";
+import { promises } from "dns";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+
 // useActioState에 연결하는 서버 전용 함수
 // _prev : 이전의 결과 메시지(_:반환된 데이터가 없다고 하는 것을 표시하는 관례)
 // formData: 넘어온 폼 데이터
@@ -11,7 +16,7 @@ export async function createPost(
   // console.log("폼 데이터:", formData);
   // { title: 'ㅇㄹ', content: 'ㄴㅇㄹ' }
   //테스트용 2초지연
-  await new Promise<void>((resolve) => setTimeout(resolve, 2000));
+  // await new Promise<void>((resolve) => setTimeout(resolve, 2000));
   // 클라이언트로부터 전송받은 데이터
   const title = String(formData.get("title")).trim();
   // content 값 비어있으면 "" 출력
@@ -20,6 +25,63 @@ export async function createPost(
   if (!title || !content) {
     return "제목과 내용을 입력하세요";
   }
-  console.log(title, content);
-  return "서버전송 완료";
+  // DB 인서트 로직
+  try {
+    await pool.query(
+      "INSERT INTO public.posts (title, content) VALUES ($1, $2)",
+      [title, content],
+    );
+  } catch (error) {
+    console.error("글 저장 실패", error);
+    // return "저장 실패";
+  }
+  // 화면 갱신
+  revalidatePath("/posts");
+
+  // 게시글 목록 페이지로 이동
+  redirect("/posts");
+}
+
+// id를 히든 필드로,
+export async function updatePost(
+  _prev: string,
+  formData: FormData,
+): Promise<string> {
+  const id = Number(formData.get("id"));
+  const title = String(formData.get("title")).trim();
+  const content = String(formData.get("content")).trim();
+
+  try {
+    const result = await pool.query(
+      "UPDATE public.posts SET title = $1, content = $2 WHERE id = $3",
+      [title, content, id],
+    );
+    if (result.rowCount === 0) return "수정할 글이 없습니다.";
+  } catch (error) {
+    console.error(error);
+    return "글 수정 실패";
+  }
+  revalidatePath("/posts");
+  revalidatePath(`/posts/${id}`); //ts라서
+  redirect(`/posts/${id}`);
+}
+
+// delete 함수
+export async function DeletePost(
+  _prev: string,
+  formData: FromData,
+): Promise<string> {
+  const id = Number(formData.get("id"));
+  try {
+    const result = await pool.query("DELETE FROM public.posts WHERE id=$1", [
+      id,
+    ]);
+    if (result.rowCount === 0) return "삭제할 글이 없습니다.";
+  } catch (error) {
+    console.error(error);
+    return "글 삭제에 실패했습니다.";
+  }
+  revalidatePath("/posts");
+  revalidatePath(`/posts/${id}`);
+  redirect("/posts");
 }
